@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hexalia</title>
+<meta name="claude:search" content="Juego de mesa por turnos sobre una isla de 19 hexágonos rodeada de mar, para 3 o 4 jugadores humanos o bots. Se tiran dados para producir madera, ladrillo, lana, trigo y mineral, se comercia con el banco, los puertos y otros jugadores, se construyen caminos, poblados y ciudades y se juegan cartas de desarrollo hasta llegar a 10 puntos. Juego de colonización y comercio en tablero hexagonal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--panel:#fbf4e2;--ink:#2a2118;--mut:#7a6a55;--acc:#e8492f;--line:#e6d8b8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 38% 45%,#1d86b6 0,#0d527a 42%,#062a44 100%) fixed;color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;max-width:1420px;margin:0 auto;padding:12px 16px}
+.stage{display:flex;flex-direction:column;align-items:center;gap:6px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;color:#fff;flex-wrap:wrap}
+.top h1{font-size:40px;letter-spacing:.5px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.hint{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:999px;font-weight:700}
+#board{width:100%;max-width:900px;max-height:calc(100vh - 90px);height:auto;display:block;touch-action:manipulation;user-select:none}
+.panel{background:var(--panel);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px rgba(0,0,0,.35);align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media(max-width:960px){.app{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}#board{max-height:none}}
+.panel h3{font-size:19px;margin-bottom:6px}
+.turn{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.turn .who{font:800 22px "Baloo 2",sans-serif}
+.btn{font:800 15px Nunito,sans-serif;min-height:44px;border-radius:12px;border:0;background:#fff;color:var(--ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.15);padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.dark{background:#123f5e;color:#fff}
+.btn.sm{min-height:36px;font-size:14px;padding:4px 10px}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.on{outline:3px solid var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.dice{display:flex;align-items:center;gap:10px}
+.dice svg{width:44px;height:44px}
+.dice .sum{font:800 26px "Baloo 2";margin-right:auto}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.card{border-radius:12px;padding:6px 2px 4px;text-align:center;background:var(--c);color:#fff;font-weight:800;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.card .ib{background:#fff8e8;border-radius:9px;width:34px;height:34px;margin:0 auto 2px;display:grid;place-items:center}
+.card .ib svg{width:28px;height:28px}
+.card b{font-size:20px;display:block;line-height:1.1}
+.card small{font-size:11px;font-weight:700;opacity:.95}
+.ic{width:18px;height:18px;vertical-align:-4px}
+.devs{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.dev{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.dev div{flex:1;font-size:14px;line-height:1.25}
+.dev small{color:var(--mut)}
+.build{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.build .btn{flex-direction:column;gap:2px;padding:6px}
+.build .btn span{display:flex;gap:1px;flex-wrap:wrap;justify-content:center}
+.build .btn em{font-style:normal;font-size:11px;color:var(--mut);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+.pl{display:flex;flex-direction:column;gap:6px}
+.pr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.pr.cur{border:2px solid var(--ink)}
+.pr .dot{width:22px;height:22px;border-radius:50%;background:var(--c);border:2px solid var(--ink);grid-row:span 2}
+.pr .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .vp{font:800 26px "Baloo 2";grid-row:span 2}
+.pr .st{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#123f5e;color:#fff;margin-left:4px;vertical-align:2px}
+.tag.g{background:#c08a10}
+.pn{font-weight:800;white-space:nowrap}
+.pn::before{content:"";display:inline-block;width:.75em;height:.75em;border-radius:50%;background:var(--c);border:1.5px solid var(--ink);margin-right:4px;vertical-align:-1px}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.muted{color:var(--mut);font-size:14px}
+.ov{position:fixed;inset:0;background:rgba(3,22,36,.62);display:grid;place-items:center;padding:16px;z-index:10}
+.ov[hidden]{display:none}
+.dlg{background:var(--panel);border-radius:20px;padding:20px;max-width:540px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px}
+.dlg h2{font-size:32px}
+.dlg p{margin:0}
+.prow{display:grid;grid-template-columns:24px minmax(0,1fr) 120px;gap:8px;align-items:center}
+.prow .dot{width:22px;height:22px;border-radius:50%;background:var(--c);border:2px solid var(--ink)}
+input,select{font:16px Nunito,sans-serif;min-height:44px;border-radius:10px;border:1px solid #cbb994;background:#fff;padding:6px 10px;width:100%;color:var(--ink)}
+.seg{display:flex;gap:6px;align-items:center}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pick{display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 2px;font-weight:800;font-size:13px;cursor:pointer;min-height:44px;font-family:Nunito,sans-serif;color:var(--ink)}
+.pick svg{width:28px;height:28px}
+.pick.on{border-color:var(--acc);background:#ffeee9}
+.pick:disabled{opacity:.35;cursor:not-allowed}
+.step{display:flex;align-items:center;justify-content:center;gap:4px}
+.step button{width:30px;height:30px;border-radius:8px;border:0;background:#e9dcbc;font-weight:800;cursor:pointer;font-size:16px;color:var(--ink)}
+.msg{background:#fff;border-radius:10px;padding:8px 10px;font-weight:700}
+.tabs{display:flex;gap:6px}
+.tabs .btn{flex:1}
+.score{width:100%;border-collapse:collapse}.score td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.score td:last-child{text-align:end;font:800 20px "Baloo 2"}
+.tgt{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.tgt{animation:none}}
+.hx.tg polygon.face{stroke:#fff;stroke-width:6}
+.hx.tg{cursor:pointer}
+.stage{position:relative}
+.toast{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:5;background:var(--panel);border-radius:18px;padding:14px 18px;width:min(380px,92%);box-shadow:0 18px 40px rgba(0,0,0,.45);border:3px solid #2a2118;cursor:pointer;animation:drop .25s ease-out}
+.toast[hidden]{display:none}
+.toast .th{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.toast .th svg{width:34px;height:34px}
+.toast .th b{font:800 28px "Baloo 2",sans-serif;margin-right:auto}
+.toast ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.toast li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.toast li>span{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.gain{font-weight:800;white-space:nowrap}
+.gain .ic{width:22px;height:22px}
+.toast p{margin:8px 0 0}
+@keyframes drop{from{opacity:0;transform:translate(-50%,-12px)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+.hx.tg:hover polygon.face{filter:brightness(1.12)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="r-madera" viewBox="0 0 24 24"><rect x="2" y="8" width="18" height="8" rx="3" fill="#8a5a2b"/><ellipse cx="19" cy="12" rx="3" ry="4" fill="#e3b47c" stroke="#8a5a2b"/><circle cx="19" cy="12" r="1.2" fill="#8a5a2b"/><path d="M5 10h9M6 14h8" stroke="#6b431f"/></symbol>
+  <symbol id="r-ladrillo" viewBox="0 0 24 24"><g fill="#c0502c" stroke="#7a2f18" stroke-width="1.2"><rect x="2" y="13" width="9.5" height="6" rx="1"/><rect x="12.5" y="13" width="9.5" height="6" rx="1"/><rect x="7" y="6" width="9.5" height="6" rx="1"/></g></symbol>
+  <symbol id="r-lana" viewBox="0 0 24 24"><g fill="#fff" stroke="#6b6b6b" stroke-width="1.1"><circle cx="8" cy="12" r="4"/><circle cx="12" cy="9" r="4"/><circle cx="13" cy="15" r="4"/><circle cx="8" cy="16" r="3"/><circle cx="16" cy="11" r="3.5"/></g><ellipse cx="20" cy="11" rx="2.4" ry="3" fill="#333"/><path d="M9 19v3M15 19v3" stroke="#333" stroke-width="1.6"/></symbol>
+  <symbol id="r-trigo" viewBox="0 0 24 24"><g stroke="#9a6f06" stroke-width="1.1" fill="#f2c230"><path d="M12 23V6" fill="none" stroke-width="1.6"/><ellipse cx="12" cy="4.5" rx="2" ry="3"/><ellipse cx="9" cy="9" rx="1.9" ry="3" transform="rotate(-32 9 9)"/><ellipse cx="15" cy="9" rx="1.9" ry="3" transform="rotate(32 15 9)"/><ellipse cx="9" cy="14" rx="1.9" ry="3" transform="rotate(-32 9 14)"/><ellipse cx="15" cy="14" rx="1.9" ry="3" transform="rotate(32 15 14)"/></g></symbol>
+  <symbol id="r-mineral" viewBox="0 0 24 24"><path d="M2 19l4.5-9 4.5 2.5 3.5-7 7.5 13.5z" fill="#8c93a3" stroke="#3d4250" stroke-width="1.2" stroke-linejoin="round"/><path d="M11 12.5l3.5-7 2.3 5.2z" fill="#d3d8e3"/><path d="M6.5 10l2 4" stroke="#3d4250"/></symbol>
+ </defs>
+</svg>
+
+<div class="app">
+ <main class="stage">
+  <div class="top"><h1>Hexalia</h1><div class="hint" id="hint" aria-live="polite"></div></div>
+  <div class="toast" id="toast" hidden role="status" aria-live="polite" title="Tocá para cerrar"></div>
+  <svg id="board" viewBox="-315 -292 630 584" role="img" aria-label="Tablero de la isla">
+   <defs>
+    <radialGradient id="seaG" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#2a9fd0"/><stop offset="1" stop-color="#0f5f8f"/></radialGradient>
+    <symbol id="t-bosque" viewBox="0 0 20 20"><path d="M10 1.5L16.5 13H3.5z" fill="#1d5a2b" stroke="#164622" stroke-width=".6"/><path d="M10 1.5L13 7H7z" fill="#2c7a3c"/><rect x="9" y="13" width="2" height="5" fill="#5b3a1e"/></symbol>
+    <symbol id="t-colinas" viewBox="0 0 20 20"><path d="M1 18Q10 3 19 18z" fill="#a74b25"/><g fill="#e08a5a"><rect x="6" y="12" width="3.5" height="2" rx=".4"/><rect x="10.5" y="12" width="3.5" height="2" rx=".4"/><rect x="8.2" y="9" width="3.5" height="2" rx=".4"/></g></symbol>
+    <symbol id="t-pastos" viewBox="0 0 20 20"><g fill="#fff" stroke="#7a7a7a" stroke-width=".5"><circle cx="7" cy="11" r="3"/><circle cx="10" cy="9" r="3"/><circle cx="11" cy="12.5" r="3"/><circle cx="13.5" cy="10" r="2.6"/></g><ellipse cx="16.5" cy="10" rx="1.8" ry="2.2" fill="#333"/><path d="M8 15v3M12 15v3" stroke="#333" stroke-width="1.1"/></symbol>
+    <symbol id="t-campos" viewBox="0 0 20 20"><g stroke="#9a6f06" stroke-width=".7" fill="#f7d75a"><path d="M10 19V4M6 19V7M14 19V7" fill="none"/><ellipse cx="10" cy="4" rx="1.5" ry="2.4"/><ellipse cx="6" cy="7" rx="1.5" ry="2.4"/><ellipse cx="14" cy="7" rx="1.5" ry="2.4"/><ellipse cx="8" cy="10" rx="1.2" ry="2" transform="rotate(-30 8 10)"/><ellipse cx="12" cy="10" rx="1.2" ry="2" transform="rotate(30 12 10)"/></g></symbol>
+    <symbol id="t-montes" viewBox="0 0 20 20"><path d="M0.5 18.5L7.5 4l4 7 2.5-4 5.5 11.5z" fill="#5e6474" stroke="#3b404c" stroke-width=".6" stroke-linejoin="round"/><path d="M7.5 4l2.4 4.2-1.3-.6-1.2 1.2-1.2-1z" fill="#fff"/><path d="M14 7l1.6 3.3-1-.4-.9.8-.9-.7z" fill="#fff"/></symbol>
+    <symbol id="t-desierto" viewBox="0 0 20 20"><path d="M1 16q5-4 9 0t9 0" fill="none" stroke="#c9a85a" stroke-width="1.4"/><path d="M10 4v12M10 9H7V6M10 11h3V7" fill="none" stroke="#4f8a3a" stroke-width="2.2" stroke-linecap="round"/></symbol>
+   </defs>
+   <rect x="-315" y="-292" width="630" height="584" rx="40" fill="url(#seaG)"/>
+   <g id="waves" stroke="rgba(255,255,255,.18)" stroke-width="2" fill="none"></g>
+   <g id="layer"></g>
+  </svg>
+ </main>
+ <aside class="panel" id="panel"></aside>
+</div>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const RES=['madera','ladrillo','lana','trigo','mineral'];
+const TER={bosque:{r:'madera',c:'#3c8f45'},colinas:{r:'ladrillo',c:'#d27443'},pastos:{r:'lana',c:'#a6d66f'},campos:{r:'trigo',c:'#f1c64a'},montes:{r:'mineral',c:'#a5abb8'},desierto:{r:null,c:'#ead79f'}};
+const RC={madera:'#2f7a3a',ladrillo:'#c0592c',lana:'#5f9e3a',trigo:'#c8930c',mineral:'#666d7c'};
+const COST={camino:{madera:1,ladrillo:1},poblado:{madera:1,ladrillo:1,lana:1,trigo:1},ciudad:{mineral:3,trigo:2},carta:{mineral:1,lana:1,trigo:1}};
+const COLS=['#d63a2f','#2f5fd0','#f08a1c','#f4f1e6'];
+const DEVN={caballero:'Caballero',carreteras:'Construcción de carreteras',descubrimiento:'Descubrimiento',monopolio:'Monopolio',punto:'Punto de victoria'};
+const DEVD={caballero:'Mové el ladrón y robá una carta.',carreteras:'Construí 2 caminos gratis.',descubrimiento:'Tomá 2 recursos del banco.',monopolio:'Todos te dan sus cartas de un recurso.',punto:'Vale 1 punto. Se mantiene oculta.'};
+const DEFN=['Vos','Bruma','Coral','Ceibo'];
+
+/* Tablero tomado de la foto: filas de arriba hacia abajo */
+const LAYOUT=[
+ [['campos',9],['colinas',12],['pastos',10]],
+ [['bosque',8],['montes',11],['bosque',9],['montes',2]],
+ [['pastos',5],['bosque',3],['colinas',3],['montes',4],['pastos',6]],
+ [['colinas',6],['campos',4],['desierto',0],['bosque',10]],
+ [['pastos',11],['campos',5],['campos',8]]];
+
+const S=60,SQ=Math.sqrt(3);
+const HEX=[],VERT=[],EDGE=[],vmap={},emap={};
+LAYOUT.forEach((row,ri)=>{const r=ri-2,q0=Math.max(-2,-r-2);row.forEach(([t,n],k)=>{
+ const q=q0+k,x=S*SQ*(q+r/2),y=S*1.5*r,h={id:HEX.length,t,n,x,y,v:[]};HEX.push(h);
+ for(let c=0;c<6;c++){const a=Math.PI/180*(60*c-30),cx=x+S*Math.cos(a),cy=y+S*Math.sin(a),key=Math.round(cx)+','+Math.round(cy);
+  let v=vmap[key];if(v==null){v=VERT.length;vmap[key]=v;VERT.push({id:v,x:cx,y:cy,h:[],e:[],n:[],port:null})}
+  VERT[v].h.push(h.id);h.v.push(v)}
+ for(let c=0;c<6;c++){const a=h.v[c],b=h.v[(c+1)%6],key=Math.min(a,b)+'-'+Math.max(a,b);let e=emap[key];
+  if(e==null){e=EDGE.length;emap[key]=e;EDGE.push({id:e,a,b,h:[]});VERT[a].e.push(e);VERT[b].e.push(e);VERT[a].n.push(b);VERT[b].n.push(a)}
+  EDGE[e].h.push(h.id)}
+})});
+/* Tablero al azar: terrenos y fichas mezclados, sin 6 ni 8 vecinos */
+const NB=HEX.map(()=>[]);for(const E of EDGE)if(E.h.length===2){NB[E.h[0]].push(E.h[1]);NB[E.h[1]].push(E.h[0])}
+function randomBoard(){const T=shuffle(LAYOUT.flat().map(x=>x[0]));
+ for(let tries=0;tries<500;tries++){const N=shuffle(LAYOUT.flat().map(x=>x[1]).filter(n=>n));let k=0;
+  const b=T.map(t=>({t,n:t==='desierto'?0:N[k++]}));
+  const red=i=>b[i].n===6||b[i].n===8;
+  if(!b.some((_,i)=>red(i)&&NB[i].some(red)))return b}
+ return T.map(t=>({t,n:0}))}
+const setBoard=b=>HEX.forEach((h,k)=>{h.t=b[k].t;h.n=b[k].n});
+const coast=EDGE.filter(e=>e.h.length===1).map(e=>({e,a:Math.atan2((VERT[e.a].y+VERT[e.b].y)/2,(VERT[e.a].x+VERT[e.b].x)/2)})).sort((p,q)=>p.a-q.a);
+const PTYPES=['3:1','lana','3:1','3:1','ladrillo','madera','3:1','trigo','mineral'];
+const PORTS=PTYPES.map((t,k)=>{const e=coast[Math.round(k*coast.length/9)].e;VERT[e.a].port=t;VERT[e.b].port=t;return{e:e.id,t}});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pips=n=>n?6-Math.abs(7-n):0;
+const ic=r=>`<svg class="ic" aria-label="${r}"><use href="#r-${r}"/></svg>`;
+const zero=()=>({madera:0,ladrillo:0,lana:0,trigo:0,mineral:0});
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const d6=()=>1+Math.floor(Math.random()*6);
+
+let G=null;
+const ui={setup:false,np:4,cfg:null,tr:null,disc:null,yop:[],confirmNew:false};
+
+function fresh(cfg){
+ const deck=[];const add=(t,n)=>{for(let k=0;k<n;k++)deck.push(t)};
+ add('caballero',14);add('carreteras',2);add('descubrimiento',2);add('monopolio',2);add('punto',5);
+ const board=randomBoard();setBoard(board);const DESERT=board.findIndex(x=>x.t==='desierto');
+ return{board,phase:'setup',players:cfg.map((c,i)=>({name:c.name,col:COLS[i],bot:c.bot,res:zero(),dev:[],kn:0,road:0})),
+  V:{},E:{},robber:DESERT,deck:shuffle(deck),cur:0,turn:0,step:0,mode:'setupSettle',rolled:false,devPlayed:false,
+  dice:null,lr:-1,la:-1,dq:[],free:0,lastSet:-1,victims:null,offer:null,pass:false,log:[],win:-1,acts:0}}
+
+/* ---------- consultas ---------- */
+const P=i=>G.players[i];
+const nm=i=>`<span class="pn" style="--c:${P(i).col}">${esc(P(i).name)}</span>`;
+const log=t=>{G.log.unshift(t);if(G.log.length>80)G.log.length=80};
+const tot=i=>RES.reduce((s,r)=>s+P(i).res[r],0);
+const afford=(i,c)=>Object.entries(c).every(([r,n])=>P(i).res[r]>=n);
+const pay=(i,c)=>{for(const[r,n]of Object.entries(c))P(i).res[r]-=n};
+const myB=i=>Object.entries(G.V).filter(([,b])=>b.p===i).map(([v,b])=>({v:+v,c:b.c}));
+const nS=i=>myB(i).filter(b=>!b.c).length;
+const nC=i=>myB(i).filter(b=>b.c).length;
+const nR=i=>Object.values(G.E).filter(p=>p===i).length;
+const humans=()=>G.players.filter(p=>!p.bot).length;
+const vp=(i,hid)=>nS(i)+2*nC(i)+(G.lr===i?2:0)+(G.la===i?2:0)+(hid?P(i).dev.filter(c=>c.t==='punto').length:0);
+function ratio(i,r){let m=4;for(const b of myB(i)){const pt=VERT[b.v].port;if(pt==='3:1')m=Math.min(m,3);else if(pt===r)m=2}return m}
+const distOk=v=>!G.V[v]&&!VERT[v].n.some(u=>G.V[u]);
+const canSettle=(i,v,setup)=>distOk(v)&&(setup||VERT[v].e.some(e=>G.E[e]===i));
+function canRoad(i,e){if(G.E[e]!=null)return false;const E=EDGE[e];
+ for(const end of[E.a,E.b]){const b=G.V[end];if(b&&b.p===i)return true;if(b)continue;if(VERT[end].e.some(x=>x!==e&&G.E[x]===i))return true}return false}
+const validSettle=i=>VERT.filter(v=>canSettle(i,v.id,false)).map(v=>v.id);
+const validRoad=i=>EDGE.filter(e=>canRoad(i,e.id)).map(e=>e.id);
+const playable=c=>c.t!=='punto'&&c.turn<G.turn&&!G.devPlayed;
+function viewer(){if(!P(G.cur).bot)return G.cur;const hs=G.players.map((p,i)=>p.bot?-1:i).filter(i=>i>=0);return hs.length===1?hs[0]:-1}
+
+function roadLen(i){
+ const dfs=(v,used)=>{let m=0;for(const e of VERT[v].e){if(G.E[e]!==i||used.has(e))continue;const E=EDGE[e],o=E.a===v?E.b:E.a,bo=G.V[o];
+  used.add(e);const l=1+(bo&&bo.p!==i?0:dfs(o,used));used.delete(e);if(l>m)m=l}return m};
+ const st=new Set();for(const E of EDGE)if(G.E[E.id]===i){st.add(E.a);st.add(E.b)}
+ let best=0;for(const v of st)best=Math.max(best,dfs(v,new Set()));return best}
+function updateLongest(){
+ const L=G.players.map((_,i)=>roadLen(i));G.players.forEach((p,i)=>p.road=L[i]);
+ const h=G.lr,max=Math.max(...L);
+ if(h>=0&&L[h]===max&&max>=5)return;
+ const top=L.map((l,i)=>l===max?i:-1).filter(i=>i>=0);
+ const nh=max>=5&&top.length===1?top[0]:-1;
+ if(nh!==h){if(nh>=0)log(`${nm(nh)} se queda con la Gran Ruta Comercial (${max} tramos).`);else if(h>=0)log(`${nm(h)} pierde la Gran Ruta Comercial.`);G.lr=nh}}
+function updateArmy(i){const p=P(i);if(p.kn>=3&&G.la!==i&&(G.la<0||p.kn>P(G.la).kn)){G.la=i;log(`${nm(i)} se queda con el Gran Ejército.`)}}
+function checkWin(){if(G.phase!=='play')return;const i=G.cur;if(vp(i,true)>=10){G.phase='over';G.win=i;G.mode=null;log(`${nm(i)} llegó a ${vp(i,true)} puntos y ganó la partida.`)}}
+
+/* ---------- acciones ---------- */
+const sOrder=k=>{const n=G.players.length;return k<n?k:2*n-1-k};
+function setupSettle(v){const i=G.cur;G.V[v]={p:i,c:false};G.lastSet=v;
+ log(`${nm(i)} fundó un poblado.`);G.mode='setupRoad'}
+function setupRoad(e){const old=G.cur;G.E[e]=old;G.step++;updateLongest();
+ if(G.step>=2*G.players.length){G.phase='play';G.cur=0;G.turn=1;log('Empieza la partida.');startTurn()}
+ else{G.cur=sOrder(G.step);G.mode='setupSettle';G.pass=humans()>1&&!P(G.cur).bot&&G.cur!==old}}
+function startTurn(){G.mode=null;G.rolled=false;G.devPlayed=false;G.acts=0;G.free=0;checkWin();G.pass=G.phase==='play'&&humans()>1&&!P(G.cur).bot}
+function endTurn(){G.cur=(G.cur+1)%G.players.length;G.turn++;startTurn()}
+function roll(){const a=d6(),b=d6(),s=a+b;G.dice=[a,b];G.rolled=true;
+ ui.wait=2600;
+ if(s===7){log(`${nm(G.cur)} sacó 7. Nadie produce.`);showToast(s,null,false);G.dq=G.players.map((_,i)=>i).filter(i=>tot(i)>7);resumeDiscards();return}
+ const gains=G.players.map(()=>({}));let blocked=false;
+ for(const h of HEX){if(h.n!==s)continue;if(h.id===G.robber){blocked=true;continue}const r=TER[h.t].r;
+  for(const v of h.v){const b=G.V[v];if(b){const k=b.c?2:1;P(b.p).res[r]+=k;gains[b.p][r]=(gains[b.p][r]||0)+k}}}
+ const parts=gains.map((g,i)=>Object.keys(g).length?nm(i)+' '+Object.entries(g).map(([r,k])=>`+${k} ${r}`).join(', '):'').filter(Boolean);
+ log(`${nm(G.cur)} sacó ${s}. `+(parts.length?parts.join(' · '):'Nadie produce.')+(blocked?' (el ladrón bloquea un terreno)':''));
+ showToast(s,gains,blocked)}
+let toastT=null;
+function showToast(s,gains,blocked){const el=$('toast');let h=`<div class="th">${die(G.dice[0])}${die(G.dice[1])}<b>Salió ${s}</b><span class="muted">tiró ${esc(P(G.cur).name)}</span></div>`;
+ if(!gains)h+=`<p>Nadie produce. ${G.players.some((_,i)=>tot(i)>7)?'Quien tenga más de 7 cartas descarta la mitad. ':''}${esc(P(G.cur).name)} mueve el ladrón.</p>`;
+ else h+=`<ul>${G.players.map((p,i)=>{const g=gains[i],e=Object.entries(g);return`<li>${nm(i)}<span>${e.length?e.map(([r,k])=>`<span class="gain">${ic(r)}×${k}</span>`).join(''):'<span class="muted">nada</span>'}</span></li>`}).join('')}</ul>${blocked?'<p class="muted">El ladrón bloquea un terreno con ese número.</p>':''}`;
+ el.innerHTML=h;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},4200)}
+function resumeDiscards(){while(G.dq.length){const j=G.dq[0];if(!P(j).bot){ui.disc=zero();return}botDiscard(j);G.dq.shift()}G.mode='robber'}
+function discard(j,sel){let n=0;for(const r of RES){P(j).res[r]-=sel[r];n+=sel[r]}log(`${nm(j)} descartó ${n} cartas.`)}
+function moveRobber(h){G.robber=h;const H=HEX[h];log(`${nm(G.cur)} movió el ladrón a ${H.t}${H.n?' '+H.n:''}.`);
+ const vs=[...new Set(H.v.map(v=>G.V[v]).filter(b=>b&&b.p!==G.cur).map(b=>b.p))].filter(j=>tot(j)>0);
+ if(!vs.length){G.mode=null;return}
+ if(vs.length===1||P(G.cur).bot){steal(vs.sort((a,b)=>tot(b)-tot(a))[0]);G.mode=null}
+ else{G.mode='steal';G.victims=vs}}
+function steal(j){const pool=[];for(const r of RES)for(let k=0;k<P(j).res[r];k++)pool.push(r);if(!pool.length)return;
+ const r=pool[Math.floor(Math.random()*pool.length)];P(j).res[r]--;P(G.cur).res[r]++;
+ log(`${nm(G.cur)} le robó una carta a ${nm(j)}.`);G.lastSteal={to:G.cur,r}}
+function buildRoad(i,e,free){G.E[e]=i;if(!free)pay(i,COST.camino);log(`${nm(i)} construyó un camino${free?' gratis':''}.`);updateLongest();checkWin()}
+function buildSettle(i,v){G.V[v]={p:i,c:false};pay(i,COST.poblado);log(`${nm(i)} construyó un poblado.`);updateLongest();checkWin()}
+function buildCity(i,v){G.V[v].c=true;pay(i,COST.ciudad);log(`${nm(i)} mejoró un poblado a ciudad.`);checkWin()}
+function buyDev(i){pay(i,COST.carta);const t=G.deck.pop();P(i).dev.push({t,turn:G.turn});log(`${nm(i)} compró una carta de desarrollo.`);checkWin()}
+function playDev(i,idx){const p=P(i),c=p.dev.splice(idx,1)[0];G.devPlayed=true;log(`${nm(i)} jugó ${DEVN[c.t]}.`);
+ if(c.t==='caballero'){p.kn++;updateArmy(i);G.mode='robber';checkWin()}
+ else if(c.t==='carreteras'){G.free=Math.min(2,15-nR(i));G.mode=G.free>0&&validRoad(i).length?'free':null}
+ else if(c.t==='descubrimiento'){if(p.bot)doYop(i,botYop(i));else{G.mode='yop';ui.yop=[]}}
+ else if(c.t==='monopolio'){if(p.bot)doMono(i,bestMono(i).r);else G.mode='mono'}}
+function doYop(i,rs){rs.forEach(r=>P(i).res[r]++);log(`${nm(i)} tomó ${rs.join(' y ')} del banco.`);G.mode=null}
+function doMono(i,r){let n=0;G.players.forEach((p,j)=>{if(j!==i){n+=p.res[r];P(i).res[r]+=p.res[r];p.res[r]=0}});log(`${nm(i)} se llevó ${n} de ${r} con el monopolio.`);G.mode=null}
+function placeFree(i,e){buildRoad(i,e,true);G.free--;if(G.free<=0||!validRoad(i).length){G.free=0;if(G.mode==='free')G.mode=null}}
+function xfer(f,t,o){for(const r of RES){P(f).res[r]-=o[r]||0;P(t).res[r]+=o[r]||0}}
+const desc=o=>RES.filter(r=>o[r]).map(r=>`${o[r]} ${r}`).join(', ');
+
+/* ---------- bots ---------- */
+function vScore(v,i){const V=VERT[v];let s=0;const rs=new Set();
+ for(const h of V.h){const H=HEX[h];if(!H.n)continue;let p=pips(H.n);if(h===G.robber)p*=.4;s+=p;rs.add(TER[H.t].r)}
+ s+=rs.size*.6;if(V.port)s+=V.port==='3:1'?.6:.8;
+ if(i!=null){const own=new Set();for(const b of myB(i))for(const h of VERT[b.v].h)own.add(TER[HEX[h].t].r);for(const r of rs)if(!own.has(r))s+=.8}
+ return s}
+const best=(arr,f)=>arr.map(x=>[x,f(x)+Math.random()*.05]).sort((a,b)=>b[1]-a[1])[0][0];
+function reach(o){return distOk(o)?vScore(o)+4:Math.max(0,...VERT[o].n.map(w=>distOk(w)?vScore(w)*.7:0))}
+const roadScore=(i,e)=>Math.max(reach(EDGE[e].a),reach(EDGE[e].b));
+const robOnMe=i=>HEX[G.robber].v.some(v=>G.V[v]&&G.V[v].p===i);
+function bestMono(i){let br=null,bn=-1;for(const r of RES){const n=G.players.reduce((s,p,j)=>j===i?s:s+p.res[r],0);if(n>bn){bn=n;br=r}}return{r:br,n:bn}}
+function botGoal(i){const p=P(i),o=[];
+ if(nC(i)<4&&nS(i)>0)o.push('ciudad');
+ if(nS(i)<5&&validSettle(i).length)o.push('poblado');
+ else if(nS(i)<5&&nR(i)<15&&validRoad(i).length)o.push('camino');
+ if(G.deck.length)o.push('carta');
+ if(!o.length)return null;
+ const miss=g=>Object.entries(COST[g]).reduce((s,[r,n])=>s+Math.max(0,n-p.res[r]),0)+(g==='carta'?1.5:0);
+ return o.map((g,k)=>[g,miss(g)+k*.01]).sort((a,b)=>a[1]-b[1])[0][0]}
+function botTrade(i,goal){const p=P(i),c=COST[goal],miss=RES.filter(r=>(c[r]||0)>p.res[r]);if(!miss.length)return false;
+ for(const r of RES){const k=ratio(i,r);if(p.res[r]-(c[r]||0)>=k){p.res[r]-=k;p.res[miss[0]]++;log(`${nm(i)} cambió ${k} ${r} por 1 ${miss[0]} con el banco.`);return true}}return false}
+function botYop(i){const g=botGoal(i)||'ciudad',c=COST[g],p=P(i),out=[];
+ for(const r of RES){let m=(c[r]||0)-p.res[r];while(m-->0&&out.length<2)out.push(r)}
+ while(out.length<2)out.push(out.length?'mineral':'trigo');return out}
+function botDiscard(j){const p=P(j),g=botGoal(j),c=g?COST[g]:{};let n=Math.floor(tot(j)/2);const sel=zero();
+ while(n-->0){const r=RES.filter(r=>p.res[r]-sel[r]>0).sort((a,b)=>(p.res[b]-sel[b]-(c[b]||0))-(p.res[a]-sel[a]-(c[a]||0)))[0];sel[r]++}discard(j,sel)}
+function botRobber(i){let bh=-1,bs=-1e9;for(const h of HEX){if(h.id===G.robber)continue;let s=Math.random()*.1;
+ for(const v of h.v){const b=G.V[v];if(!b)continue;const w=(b.c?2:1)*pips(h.n);if(b.p===i)s-=w*3+5;else s+=w*(1+vp(b.p,false)/5)+(tot(b.p)>0?1:0)}
+ if(s>bs){bs=s;bh=h.id}}return bh}
+function botAccept(i,give,get){const p=P(i);if(RES.some(r=>(get[r]||0)>p.res[r]))return false;if(vp(G.cur,false)>=8)return false;
+ const g=botGoal(i),c=g?COST[g]:{};let gain=0,loss=0;
+ for(const r of RES){gain+=(give[r]||0)*(1+((c[r]||0)>p.res[r]?1.2:0));loss+=(get[r]||0)*(1+((c[r]||0)>p.res[r]-(get[r]||0)?1.2:0))}
+ return gain>loss+.2}
+function botAct(i){const p=P(i);
+ if(!G.devPlayed)for(let k=0;k<p.dev.length;k++){const c=p.dev[k];if(!playable(c))continue;
+  if(c.t==='carreteras'&&nR(i)<14&&validRoad(i).length){playDev(i,k);return true}
+  if(c.t==='monopolio'&&bestMono(i).n>=3){playDev(i,k);return true}
+  if(c.t==='descubrimiento'){playDev(i,k);return true}
+  if(c.t==='caballero'&&(robOnMe(i)||(p.kn>=2&&G.la!==i))){playDev(i,k);return true}}
+ if(afford(i,COST.ciudad)&&nC(i)<4){const ss=myB(i).filter(b=>!b.c).map(b=>b.v);if(ss.length){buildCity(i,best(ss,v=>vScore(v)));return true}}
+ const spots=nS(i)<5?validSettle(i):[];
+ if(afford(i,COST.poblado)&&spots.length){buildSettle(i,best(spots,v=>vScore(v,i)));return true}
+ const goal=botGoal(i);
+ if(goal&&botTrade(i,goal))return true;
+ if(!spots.length&&nS(i)<5&&nR(i)<15&&afford(i,COST.camino)){const rs=validRoad(i);if(rs.length){buildRoad(i,best(rs,e=>roadScore(i,e)),false);return true}}
+ if(afford(i,COST.carta)&&G.deck.length&&(goal!=='ciudad'||(p.res.mineral>=4&&p.res.trigo>=3))){buyDev(i);return true}
+ return false}
+function botStep(){const i=G.cur,p=P(i);if(G.phase==='over'||!p.bot||G.dq.length||G.offer)return;
+ if(G.phase==='setup'){
+  if(G.mode==='setupSettle')setupSettle(best(VERT.filter(v=>distOk(v.id)).map(v=>v.id),v=>vScore(v,i)));
+  else{const es=EDGE.filter(e=>G.E[e.id]==null&&(e.a===G.lastSet||e.b===G.lastSet)).map(e=>e.id);
+   setupRoad(best(es,e=>{const E=EDGE[e],o=E.a===G.lastSet?E.b:E.a;return Math.max(0,...VERT[o].n.map(w=>distOk(w)?vScore(w,i):0))}))}
+  return}
+ if(G.mode==='robber'){moveRobber(botRobber(i));return}
+ if(G.mode==='free'){placeFree(i,best(validRoad(i),e=>roadScore(i,e)));return}
+ if(!G.rolled){const k=p.dev.findIndex(c=>c.t==='caballero'&&playable(c));if(k>=0&&robOnMe(i)){playDev(i,k);return}roll();return}
+ if(G.acts++<16&&botAct(i))return;
+ endTurn()}
+let timer=null;
+function kick(){clearTimeout(timer);if(!G||ui.setup||G.phase==='over'||!P(G.cur).bot||G.dq.length||G.offer)return;
+ const d=ui.wait||(G.phase==='setup'?1100:1500);ui.wait=0;
+ timer=setTimeout(()=>{botStep();after()},d)}
+$('toast').addEventListener('click',()=>{$('toast').hidden=true});
+
+/* ---------- dibujo ---------- */
+function die(n){const D={1:[[2,2]],2:[[1,1],[3,3]],3:[[1,1],[2,2],[3,3]],4:[[1,1],[3,1],[1,3],[3,3]],5:[[1,1],[3,1],[2,2],[1,3],[3,3]],6:[[1,1],[3,1],[1,2],[3,2],[1,3],[3,3]]};
+ return`<svg viewBox="0 0 40 40" aria-label="dado ${n||''}"><rect x="1.5" y="1.5" width="37" height="37" rx="8" fill="#fff" stroke="#2a2118" stroke-width="2"/>${(D[n]||[]).map(([x,y])=>`<circle cx="${x*10}" cy="${y*10}" r="3.6" fill="${n?'#2a2118':'#ccc'}"/>`).join('')}</svg>`}
+function targets(){const o={};if(!G||ui.setup||G.phase==='over'||P(G.cur).bot||G.dq.length||G.offer||G.pass)return o;const i=G.cur,m=G.mode;
+ if(m==='setupSettle')o.v=new Set(VERT.filter(v=>distOk(v.id)).map(v=>v.id));
+ else if(m==='setupRoad')o.e=new Set(EDGE.filter(e=>G.E[e.id]==null&&(e.a===G.lastSet||e.b===G.lastSet)).map(e=>e.id));
+ else if(m==='road'||m==='free')o.e=new Set(validRoad(i));
+ else if(m==='settle')o.v=new Set(validSettle(i));
+ else if(m==='city')o.v=new Set(myB(i).filter(b=>!b.c).map(b=>b.v));
+ else if(m==='robber')o.h=new Set(HEX.filter(h=>h.id!==G.robber).map(h=>h.id));
+ return o}
+const pt=(v,k=1,cx=0,cy=0)=>`${(cx+(VERT[v].x-cx)*k).toFixed(1)},${(cy+(VERT[v].y-cy)*k).toFixed(1)}`;
+const DECO=[[-27,-24],[24,-27],[-31,15],[29,13],[-4,34]];
+function drawBoard(){const t=targets();let s='';
+ for(const h of HEX)s+=`<polygon points="${h.v.map(v=>pt(v,1.13,h.x,h.y)).join(' ')}" fill="#f3e2b3"/>`;
+ for(const p of PORTS){const E=EDGE[p.e],h=HEX[E.h[0]],mx=(VERT[E.a].x+VERT[E.b].x)/2,my=(VERT[E.a].y+VERT[E.b].y)/2,dx=mx-h.x,dy=my-h.y,L=Math.hypot(dx,dy),bx=mx+dx/L*30,by=my+dy/L*30;
+  s+=`<g stroke="#8a6234" stroke-width="5" stroke-linecap="round"><line x1="${VERT[E.a].x}" y1="${VERT[E.a].y}" x2="${bx}" y2="${by}"/><line x1="${VERT[E.b].x}" y1="${VERT[E.b].y}" x2="${bx}" y2="${by}"/></g>
+  <circle cx="${bx}" cy="${by}" r="19" fill="#fff8e8" stroke="#8a6234" stroke-width="2.5"/>`+
+  (p.t==='3:1'?`<text x="${bx}" y="${by+5}" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="15" fill="#2a2118">3:1</text>`
+   :`<use href="#r-${p.t}" x="${bx-10}" y="${by-15}" width="20" height="20"/><text x="${bx}" y="${by+14}" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="10" fill="#2a2118">2:1</text>`)}
+ for(const h of HEX){
+  s+=`<g data-h="${h.id}" class="hx${t.h&&t.h.has(h.id)?' tg':''}"><polygon class="face" points="${h.v.map(v=>pt(v)).join(' ')}" fill="${TER[h.t].c}" stroke="#f3e2b3" stroke-width="4" stroke-linejoin="round"/>`;
+  s+=DECO.map(([dx,dy],k)=>`<use href="#t-${h.t}" x="${h.x+dx-11}" y="${h.y+dy-11}" width="${k===4?20:23}" height="${k===4?20:23}"/>`).join('');
+  if(h.n){const red=h.n===6||h.n===8,pp=pips(h.n);
+   s+=`<circle cx="${h.x}" cy="${h.y}" r="19" fill="#fbf1d6" stroke="#a88b55" stroke-width="1.5"/><text x="${h.x}" y="${h.y+5}" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="${red?19:17}" fill="${red?'#c8281e':'#2a2118'}">${h.n}</text>`;
+   for(let k=0;k<pp;k++)s+=`<circle cx="${h.x+(k-(pp-1)/2)*4}" cy="${h.y+11}" r="1.4" fill="${red?'#c8281e':'#2a2118'}"/>`}
+  s+='</g>'}
+ for(const[e,p]of Object.entries(G.E)){const E=EDGE[+e],a=VERT[E.a],b=VERT[E.b],k=.17;
+  const x1=a.x+(b.x-a.x)*k,y1=a.y+(b.y-a.y)*k,x2=b.x-(b.x-a.x)*k,y2=b.y-(b.y-a.y)*k;
+  s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1e1a14" stroke-width="11" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${P(p).col}" stroke-width="7" stroke-linecap="round"/>`}
+ const R=HEX[G.robber];
+ s+=`<g transform="translate(${R.x-26},${R.y+4})" aria-label="ladrón"><ellipse cy="15" rx="11" ry="3.5" fill="rgba(0,0,0,.3)"/><path d="M-9 14Q-10 -3 0-5Q10-3 9 14z" fill="#2b2b33" stroke="#111" stroke-width="1"/><circle cy="-10" r="6.5" fill="#2b2b33" stroke="#111" stroke-width="1"/></g>`;
+ for(const[v,b]of Object.entries(G.V)){const V=VERT[+v],c=P(b.p).col;
+  s+=b.c?`<path transform="translate(${V.x},${V.y})" d="M-14 8V-3L-7-11L0-3V-1H14V8Z" fill="${c}" stroke="#1e1a14" stroke-width="2.2" stroke-linejoin="round"/><rect x="${V.x+3}" y="${V.y+1}" width="5" height="5" fill="#1e1a14" opacity=".35"/>`
+   :`<path transform="translate(${V.x},${V.y})" d="M-9 7V-2L0-10L9-2V7Z" fill="${c}" stroke="#1e1a14" stroke-width="2.2" stroke-linejoin="round"/>`}
+ if(t.e)for(const e of t.e){const E=EDGE[e],a=VERT[E.a],b=VERT[E.b];
+  s+=`<g data-e="${e}" style="cursor:pointer"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="transparent" stroke-width="18"/><line class="tgt" x1="${a.x+(b.x-a.x)*.2}" y1="${a.y+(b.y-a.y)*.2}" x2="${b.x-(b.x-a.x)*.2}" y2="${b.y-(b.y-a.y)*.2}" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 9"/></g>`}
+ if(t.v)for(const v of t.v){const V=VERT[v];s+=`<g data-v="${v}" style="cursor:pointer"><circle cx="${V.x}" cy="${V.y}" r="15" fill="transparent"/><circle class="tgt" cx="${V.x}" cy="${V.y}" r="9" fill="#fff" stroke="#1e1a14" stroke-width="2"/></g>`}
+ $('layer').innerHTML=s}
+
+function hint(){if(ui.setup)return'Configurá la partida';const i=G.cur,p=P(i),m=G.mode;
+ if(G.phase==='over')return`${p.name} ganó la partida`;
+ if(G.dq.length)return`${P(G.dq[0]).name} tiene que descartar cartas`;
+ if(G.offer)return`${P(G.offer.t).name} está decidiendo un intercambio`;
+ if(p.bot)return`${p.name} está jugando…`;
+ if(m==='setupSettle')return'Elegí una esquina para tu poblado inicial';
+ if(m==='setupRoad')return'Colocá un camino pegado a ese poblado';
+ if(m==='robber')return'Tocá un terreno para mover el ladrón';
+ if(m==='steal')return'Elegí a quién robarle';
+ if(m==='road')return'Tocá un borde para el camino';
+ if(m==='free')return`Camino gratis: te quedan ${G.free}`;
+ if(m==='settle')return'Tocá una esquina para el poblado';
+ if(m==='city')return'Tocá uno de tus poblados';
+ if(!G.rolled)return'Tirá los dados';
+ return'Comerciá, construí o terminá el turno'}
+
+function drawPanel(){const i=G.cur,p=P(i),me=viewer(),myTurn=G.phase==='play'&&!p.bot&&!G.pass,free=myTurn&&G.rolled&&!G.mode;let s='';
+ s+=`<div class="turn"><div><div class="muted">${G.phase==='setup'?'Colocación inicial':G.phase==='over'?'Partida terminada':'Turno '+G.turn}</div><div class="who">${nm(i)}</div></div><button class="btn sm" data-act="new">Nueva partida</button></div>`;
+ s+=`<div class="dice">${die(G.dice?G.dice[0]:0)}${die(G.dice?G.dice[1]:0)}<span class="sum">${G.dice?G.dice[0]+G.dice[1]:'–'}</span><button class="btn pri" data-act="roll" ${myTurn&&!G.rolled&&!G.mode?'':'disabled'}>Tirar dados</button></div>`;
+ if(me>=0){const q=P(me);
+  s+=`<section><h3>Mano de ${esc(q.name)}</h3><div class="cards">${RES.map(r=>`<div class="card" style="--c:${RC[r]}"><div class="ib"><svg><use href="#r-${r}"/></svg></div><b>${q.res[r]}</b><small>${r}</small></div>`).join('')}</div>`;
+  s+=`<div class="devs">${q.dev.length?q.dev.map((c,k)=>`<div class="dev"><div><b>${DEVN[c.t]}</b><br><small>${DEVD[c.t]}${c.turn===G.turn&&c.t!=='punto'?' Recién comprada.':''}</small></div>${c.t!=='punto'&&me===i?`<button class="btn sm" data-act="play" data-k="${k}" ${myTurn&&!G.mode&&playable(c)?'':'disabled'}>Jugar</button>`:''}</div>`).join(''):'<span class="muted">Sin cartas de desarrollo.</span>'}</div></section>`}
+ else s+=`<section><h3>Mano</h3><p class="muted">Las cartas de ${esc(p.name)} están ocultas.</p></section>`;
+ if(G.phase==='play'&&!p.bot){
+  const B=[['camino','Camino',15-nR(i),validRoad(i).length>0],['poblado','Poblado',5-nS(i),validSettle(i).length>0],['ciudad','Ciudad',4-nC(i),nS(i)>0],['carta','Carta',G.deck.length,G.deck.length>0]];
+  s+=`<section><h3>Construir</h3><div class="build">${B.map(([k,l,left,ok])=>`<button class="btn" data-act="b-${k}" ${free&&afford(i,COST[k])&&left>0&&ok?'':'disabled'}>${l}<span>${Object.entries(COST[k]).map(([r,n])=>ic(r).repeat(n)).join('')}</span><em>${k==='carta'?left+' en el mazo':'quedan '+left}</em></button>`).join('')}</div>`;
+  s+=G.mode==='road'||G.mode==='settle'||G.mode==='city'?`<div class="row" style="margin-top:8px"><button class="btn" data-act="cancel">Cancelar</button></div>`:'';
+  s+=`</section><div class="row"><button class="btn dark" data-act="trade" ${free?'':'disabled'}>Comerciar</button><button class="btn pri" data-act="end" ${free?'':'disabled'}>Terminar turno</button></div>`}
+ s+=`<section><h3>Jugadores</h3><div class="pl">${G.players.map((q,j)=>`<div class="pr${j===i?' cur':''}" style="--c:${q.col}"><span class="dot"></span><span class="nm">${esc(q.name)}${q.bot?' <span class="tag">bot</span>':''}${G.lr===j?' <span class="tag g">Gran Ruta</span>':''}${G.la===j?' <span class="tag g">Gran Ejército</span>':''}</span><span class="vp" title="puntos visibles">${vp(j,j===me||G.phase==='over')}</span><span class="st">${tot(j)} cartas · ${q.dev.length} desarrollo · ${q.kn} caballeros · ruta ${q.road}</span></div>`).join('')}</div></section>`;
+ s+=`<section><h3>Registro</h3><ol class="log">${G.log.map(l=>`<li>${l}</li>`).join('')}</ol></section>`;
+ $('panel').innerHTML=s;$('hint').textContent=hint()}
+
+function stepper(side,r,val,max){return`<div class="step"><button data-act="${side}" data-r="${r}" data-d="-1" aria-label="menos ${r}" ${val<=0?'disabled':''}>−</button><b>${val}</b><button data-act="${side}" data-r="${r}" data-d="1" aria-label="más ${r}" ${val>=max?'disabled':''}>+</button></div>`}
+function drawModal(){let h='';const i=G.cur;
+ if(ui.setup){const c=ui.cfg;
+  h=`<h2>Hexalia</h2><p>Juego de colonización por turnos. Llegá primero a <b>10 puntos</b> construyendo poblados, ciudades y caminos sobre la isla.</p>
+  <div class="seg"><b style="margin-right:auto">Jugadores</b>${[3,4].map(n=>`<button class="btn sm ${ui.np===n?'on':''}" data-act="np" data-n="${n}">${n}</button>`).join('')}</div>
+  ${c.slice(0,ui.np).map((x,k)=>`<div class="prow" style="--c:${COLS[k]}"><span class="dot"></span><input id="n${k}" value="${esc(x.name)}" maxlength="14" aria-label="Nombre jugador ${k+1}"><select id="t${k}" aria-label="Tipo jugador ${k+1}"><option value="h" ${x.bot?'':'selected'}>Humano</option><option value="b" ${x.bot?'selected':''}>Bot</option></select></div>`).join('')}
+  <p class="muted">Varios humanos juegan en el mismo dispositivo, pasándolo en cada turno.</p>
+  <div class="row"><button class="btn pri" data-act="start">Empezar partida</button>${G&&G.phase!=='over'&&G.log.length?'<button class="btn" data-act="back">Volver a la partida</button>':''}</div>`}
+ else if(G.phase==='over'){h=`<h2>¡${esc(P(G.win).name)} ganó!</h2><table class="score">${G.players.map((q,j)=>`<tr><td>${nm(j)}</td><td>${nS(j)} ${nS(j)===1?'poblado':'poblados'}, ${nC(j)} ${nC(j)===1?'ciudad':'ciudades'}${G.lr===j?', Gran Ruta':''}${G.la===j?', Gran Ejército':''}${q.dev.filter(c=>c.t==='punto').length?', '+q.dev.filter(c=>c.t==='punto').length+' PV ocultos':''}</td><td>${vp(j,true)}</td></tr>`).join('')}</table><div class="row"><button class="btn pri" data-act="new2">Nueva partida</button><button class="btn" data-act="look">Ver tablero</button></div>`;if(ui.look)h=''}
+ else if(ui.confirmNew)h=`<h2>¿Empezar otra partida?</h2><p>Se pierde la partida actual.</p><div class="row"><button class="btn pri" data-act="new2">Sí, nueva partida</button><button class="btn" data-act="new-no">Seguir jugando</button></div>`;
+ else if(G.dq.length&&!P(G.dq[0]).bot){const j=G.dq[0],need=Math.floor(tot(j)/2),sel=ui.disc||zero(),n=RES.reduce((a,r)=>a+sel[r],0);
+  h=`<h2>${esc(P(j).name)}: descartá ${need}</h2><p>Salió un 7 y tenés ${tot(j)} cartas. Elegí ${need} para devolver al banco.</p>
+  <div class="grid5">${RES.map(r=>`<div class="pick" style="cursor:default">${ic(r)}<span>${P(j).res[r]}</span>${stepper('disc',r,sel[r],Math.min(P(j).res[r],sel[r]+need-n))}</div>`).join('')}</div>
+  <button class="btn pri" data-act="disc-ok" ${n===need?'':'disabled'}>Descartar ${n}/${need}</button>`}
+ else if(G.offer){const o=G.offer;h=`<h2>${esc(P(o.t).name)}, ¿aceptás?</h2><p>${nm(o.f)} te ofrece <b>${desc(o.g)}</b> a cambio de <b>${desc(o.r)}</b>.</p>${RES.some(r=>(o.r[r]||0)>P(o.t).res[r])?'<p class="msg">No tenés las cartas que te piden.</p>':''}<div class="row"><button class="btn pri" data-act="of-yes" ${RES.some(r=>(o.r[r]||0)>P(o.t).res[r])?'disabled':''}>Aceptar</button><button class="btn" data-act="of-no">Rechazar</button></div>`}
+ else if(G.pass)h=`<h2>Turno de ${esc(P(i).name)}</h2><p>Pasale el dispositivo. Tu mano queda visible al tocar el botón.</p><button class="btn pri" data-act="pass">Ver mi turno</button>`;
+ else if(!P(i).bot&&G.mode==='steal')h=`<h2>¿A quién le robás?</h2><div class="row">${G.victims.map(j=>`<button class="btn" data-act="steal" data-j="${j}">${nm(j)} · ${tot(j)} cartas</button>`).join('')}</div>`;
+ else if(!P(i).bot&&G.mode==='yop')h=`<h2>Descubrimiento</h2><p>Elegí 2 recursos del banco: ${ui.yop.length?ui.yop.map(ic).join(' '):'—'}</p><div class="grid5">${RES.map(r=>`<button class="pick" data-act="yop" data-r="${r}" ${ui.yop.length>=2?'disabled':''}>${ic(r)}${r}</button>`).join('')}</div><div class="row"><button class="btn" data-act="yop-reset">Borrar</button><button class="btn pri" data-act="yop-ok" ${ui.yop.length===2?'':'disabled'}>Tomar</button></div>`;
+ else if(!P(i).bot&&G.mode==='mono')h=`<h2>Monopolio</h2><p>Nombrá un recurso: todos te dan todas sus cartas de ese tipo.</p><div class="grid5">${RES.map(r=>`<button class="pick" data-act="mono" data-r="${r}">${ic(r)}${r}</button>`).join('')}</div>`;
+ else if(ui.tr){const t=ui.tr,me=P(i);
+  h=`<h2>Comerciar</h2><div class="tabs"><button class="btn sm ${t.tab==='b'?'on':''}" data-act="tr-tab" data-t="b">Banco y puertos</button><button class="btn sm ${t.tab==='j'?'on':''}" data-act="tr-tab" data-t="j">Jugadores</button></div>`;
+  if(t.tab==='b'){const k=t.g?ratio(i,t.g):0;
+   h+=`<b>Doy</b><div class="grid5">${RES.map(r=>`<button class="pick ${t.g===r?'on':''}" data-act="tr-g" data-r="${r}" ${me.res[r]>=ratio(i,r)?'':'disabled'}>${ic(r)}<span>${ratio(i,r)}:1</span><small>tenés ${me.res[r]}</small></button>`).join('')}</div>
+   <b>Recibo</b><div class="grid5">${RES.map(r=>`<button class="pick ${t.r===r?'on':''}" data-act="tr-r" data-r="${r}" ${r===t.g?'disabled':''}>${ic(r)}${r}</button>`).join('')}</div>
+   <button class="btn pri" data-act="tr-bank" ${t.g&&t.r&&t.g!==t.r&&me.res[t.g]>=k?'':'disabled'}>${t.g&&t.r?`Cambiar ${k} ${t.g} por 1 ${t.r}`:'Elegí qué das y qué recibís'}</button>`}
+  else{const ng=RES.reduce((a,r)=>a+t.give[r],0),nr=RES.reduce((a,r)=>a+t.get[r],0);
+   h+=`<b>Doy</b><div class="grid5">${RES.map(r=>`<div class="pick" style="cursor:default">${ic(r)}<small>tenés ${me.res[r]}</small>${stepper('tr-give',r,t.give[r],me.res[r])}</div>`).join('')}</div>
+   <b>Pido</b><div class="grid5">${RES.map(r=>`<div class="pick" style="cursor:default">${ic(r)}${stepper('tr-get',r,t.get[r],9)}</div>`).join('')}</div>
+   <div class="row">${G.players.map((q,j)=>j===i?'':`<button class="btn" data-act="tr-offer" data-j="${j}" ${ng&&nr?'':'disabled'}>Ofrecer a ${nm(j)}</button>`).join('')}</div>`}
+  h+=`${t.msg?`<p class="msg">${t.msg}</p>`:''}<button class="btn" data-act="tr-close">Cerrar</button>`}
+ const ov=$('ov');ov.hidden=!h;if(h)$('dlg').innerHTML=h}
+
+function render(){drawBoard();drawPanel();drawModal()}
+function save(){try{localStorage.setItem('hexalia-save',JSON.stringify(G))}catch(e){}}
+function after(){render();save();kick()}
+
+/* ---------- eventos ---------- */
+$('board').addEventListener('click',ev=>{const el=ev.target.closest('[data-v],[data-e],[data-h]');if(!el||!G)return;const t=targets(),i=G.cur;
+ if(el.dataset.v!=null){const v=+el.dataset.v;if(!t.v||!t.v.has(v))return;
+  if(G.mode==='setupSettle')setupSettle(v);else if(G.mode==='settle'){G.mode=null;buildSettle(i,v)}else if(G.mode==='city'){G.mode=null;buildCity(i,v)}}
+ else if(el.dataset.e!=null){const e=+el.dataset.e;if(!t.e||!t.e.has(e))return;
+  if(G.mode==='setupRoad')setupRoad(e);else if(G.mode==='road'){G.mode=null;buildRoad(i,e,false)}else if(G.mode==='free')placeFree(i,e)}
+ else{const h=+el.dataset.h;if(!t.h||!t.h.has(h))return;moveRobber(h)}
+ after()});
+
+function readCfg(){ui.cfg=ui.cfg.map((x,k)=>$('n'+k)?{name:$('n'+k).value.trim()||DEFN[k],bot:$('t'+k).value==='b'}:x)}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,i=G?G.cur:0,r=b.dataset.r,d=+b.dataset.d;
+ switch(a){
+ case'roll':roll();break;
+ case'b-camino':G.mode='road';break;case'b-poblado':G.mode='settle';break;case'b-ciudad':G.mode='city';break;
+ case'b-carta':buyDev(i);break;
+ case'cancel':G.mode=null;break;
+ case'end':endTurn();break;
+ case'play':playDev(i,+b.dataset.k);break;
+ case'pass':G.pass=false;break;
+ case'disc':ui.disc[r]+=d;break;
+ case'disc-ok':{const j=G.dq[0];discard(j,ui.disc);G.dq.shift();ui.disc=null;resumeDiscards();break}
+ case'steal':steal(+b.dataset.j);G.mode=null;G.victims=null;break;
+ case'yop':if(ui.yop.length<2)ui.yop.push(r);break;
+ case'yop-reset':ui.yop=[];break;
+ case'yop-ok':doYop(i,ui.yop);ui.yop=[];break;
+ case'mono':doMono(i,r);break;
+ case'trade':ui.tr={tab:'b',g:null,r:null,give:zero(),get:zero(),msg:''};break;
+ case'tr-tab':ui.tr.tab=b.dataset.t;ui.tr.msg='';break;
+ case'tr-g':ui.tr.g=r;if(ui.tr.r===r)ui.tr.r=null;break;
+ case'tr-r':ui.tr.r=r;break;
+ case'tr-bank':{const t=ui.tr,k=ratio(i,t.g);P(i).res[t.g]-=k;P(i).res[t.r]++;log(`${nm(i)} cambió ${k} ${t.g} por 1 ${t.r} con el banco.`);t.msg=`Listo: ${k} ${t.g} → 1 ${t.r}.`;if(P(i).res[t.g]<k)t.g=null;break}
+ case'tr-give':ui.tr.give[r]+=d;ui.tr.msg='';break;
+ case'tr-get':ui.tr.get[r]+=d;ui.tr.msg='';break;
+ case'tr-offer':{const j=+b.dataset.j,t=ui.tr,g={...t.give},rq={...t.get};
+  if(P(j).bot){if(botAccept(j,g,rq)){xfer(i,j,g);xfer(j,i,rq);log(`${nm(i)} cambió ${desc(g)} por ${desc(rq)} con ${nm(j)}.`);t.msg=`${esc(P(j).name)} aceptó.`;t.give=zero();t.get=zero()}else t.msg=`${esc(P(j).name)} rechazó la oferta.`}
+  else{G.offer={f:i,t:j,g,r:rq};ui.tr=null}break}
+ case'tr-close':ui.tr=null;break;
+ case'of-yes':{const o=G.offer;xfer(o.f,o.t,o.g);xfer(o.t,o.f,o.r);log(`${nm(o.f)} cambió ${desc(o.g)} por ${desc(o.r)} con ${nm(o.t)}.`);G.offer=null;break}
+ case'of-no':log(`${nm(G.offer.t)} rechazó la oferta de ${nm(G.offer.f)}.`);G.offer=null;break;
+ case'new':ui.confirmNew=true;break;
+ case'new-no':ui.confirmNew=false;break;
+ case'new2':ui.confirmNew=false;ui.look=false;ui.setup=true;ui.cfg=ui.cfg||defCfg();break;
+ case'look':ui.look=true;break;
+ case'back':ui.setup=false;break;
+ case'np':readCfg();ui.np=+b.dataset.n;break;
+ case'start':readCfg();G=fresh(ui.cfg.slice(0,ui.np));ui.setup=false;ui.tr=null;log('Colocación inicial: cada jugador pone un poblado y un camino, y después otra ronda en orden inverso.');break;
+ default:return}
+ after()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&G&&G.mode&&['road','settle','city'].includes(G.mode)){G.mode=null;after()}});
+
+function defCfg(){return DEFN.map((n,k)=>({name:n,bot:k>0}))}
+{let w='';for(let k=0;k<14;k++){const x=-300+((k*137)%580),y=-270+((k*89)%540);w+=`<path d="M${x} ${y}q8-6 16 0t16 0"/>`}$('waves').innerHTML=w}
+
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({G}));
+function boot(d){ui.cfg=defCfg();
+ if(d&&d.G)G=d.G;
+ else{try{const s=JSON.parse(localStorage.getItem('hexalia-save')||'null');if(s&&s.players)G=s}catch(e){}}
+ if(G){if(!G.board)G.board=HEX.map(h=>({t:h.t,n:h.n}));setBoard(G.board)}
+ if(!G){G=fresh(defCfg());ui.setup=true}
+ else ui.cfg=G.players.map(p=>({name:p.name,bot:p.bot})).concat(defCfg()).slice(0,4),ui.np=G.players.length;
+ if(G.phase==='over')ui.look=false;
+ after()}
+hot?.ready?hot.ready(boot):boot(hot?.data??{});
+}
+</script>
+</body>
+</html>
